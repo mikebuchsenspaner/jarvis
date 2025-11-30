@@ -1,90 +1,1018 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <title>Controle com a Mão - Teleprompter</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <title>Jarvis Telemetria Hub</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      background: #020617;
+      color: #e5e7eb;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at top, #1e293b 0, #020617 55%);
+    }
+
+    /* Webcam de fundo (espelhada para a direita ficar na direita) */
+    #webcam {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: brightness(0.6);
+      transform: scaleX(-1);
+    }
+
+    /* Cursor da mão */
+    #handCursor {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid #38bdf8;
+      background: rgba(15, 23, 42, 0.8);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      z-index: 30;
+      display: none;
+    }
+
+    /* Botão de gravação */
+    #recordBtn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 40;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid #ef4444;
+      background: rgba(15, 23, 42, 0.9);
+      color: #fecaca;
+      font-size: 12px;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+
+    #recordBtn:hover {
+      background: rgba(239, 68, 68, 0.2);
+    }
+
+    /* Painéis flutuantes genéricos */
+    .panel {
+      position: absolute;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.92);
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(10px);
+      padding: 10px;
+    }
+
+    /* Posição inicial dos painéis */
+    #notesPanel {
+      width: 320px;
+      height: 240px;
+      left: 5%;
+      top: 10%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    #miniBrowser {
+      width: 460px;
+      height: 260px;
+      right: 5%;
+      bottom: 10%;
+    }
+
+    #grafanaPanel {
+      width: 520px;
+      height: 320px;
+      right: 6%;
+      top: 10%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Notes / teleprompter */
+    #notesTitle {
+      font-size: 12px;
+      color: #a5b4fc;
+      margin-bottom: 4px;
+    }
+
+    #notesText {
+      flex: 1;
+      width: 100%;
+      resize: none;
+      border-radius: 10px;
+      border: 1px solid #1f2937;
+      background: rgba(17, 24, 39, 0.95);
+      color: #e5e7eb;
+      padding: 8px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    #notesText::placeholder {
+      color: #6b7280;
+    }
+
+    /* Mini navegador */
+    #miniHeader {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 6px;
+      align-items: center;
+    }
+
+    #miniTitle {
+      font-size: 12px;
+      color: #a5b4fc;
+      margin-right: 4px;
+      white-space: nowrap;
+    }
+
+    #miniBrowserUrl {
+      flex: 1;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid #1f2937;
+      background: rgba(15, 23, 42, 0.95);
+      color: #e5e7eb;
+      font-size: 11px;
+      outline: none;
+      min-width: 0;
+    }
+
+    #miniBrowserGo {
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid #1f2937;
+      background: #111827;
+      color: #e5e7eb;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    #miniBrowserGo:hover {
+      background: #1f2937;
+    }
+
+    #miniContent {
+      position: relative;
+      width: 100%;
+      height: calc(100% - 32px);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #1f2937;
+      background: #020617;
+    }
+
+    #miniBrowserFrame,
+    #miniImageView {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+
+    #miniImageView {
+      object-fit: contain;
+      background: #020617;
+      display: none;
+    }
+
+    /* Handle de resize */
+    #miniResizeHandle {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      right: 4px;
+      bottom: 4px;
+      border-radius: 4px;
+      border: 1px solid #38bdf8;
+      background: rgba(15, 23, 42, 0.9);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+      z-index: 5;
+    }
+
+    /* Painel Grafana */
+    #grafanaTitle {
+      font-size: 12px;
+      color: #a5b4fc;
+    }
+
+    #grafanaHint {
+      font-size: 11px;
+      color: #9ca3af;
+    }
+
+    #grafanaContent {
+      flex: 1;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #1f2937;
+      background: #020617;
+    }
+
+    #grafanaFrame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+
+    /* Painel de status */
+    #statusPanel {
+      position: absolute;
+      left: 50%;
+      bottom: 10px;
+      transform: translateX(-50%);
+      z-index: 40;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      background: rgba(15, 23, 42, 0.92);
+      display: flex;
+      gap: 10px;
+      font-size: 11px;
+      backdrop-filter: blur(10px);
+    }
+
+    #statusPanel span.label {
+      color: #9ca3af;
+    }
+
+    #statusPanel span.value {
+      color: #e5e7eb;
+      font-weight: 600;
+    }
+
+    /* Dock de apps (controlado pela mão) */
+    #appDock {
+      position: absolute;
+      bottom: 46px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 35;
+      display: flex;
+      gap: 8px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      backdrop-filter: blur(8px);
+    }
+
+    .dock-item {
+      padding: 4px 10px;
+      font-size: 11px;
+      border-radius: 999px;
+      border: 1px solid #1f2937;
+      background: #020617;
+      color: #e5e7eb;
+      user-select: none;
+    }
+
+    .dock-item.dock-active {
+      border-color: #38bdf8;
+      color: #bfdbfe;
+    }
+
+    /* Reaproveita hoverTarget para dock também */
+    .hoverTarget {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.7), 0 18px 40px rgba(15, 23, 42, 0.9);
+    }
+
+    .grabbedTarget {
+      border-color: #22c55e;
+      box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.8), 0 20px 45px rgba(15, 23, 42, 0.95);
+    }
+  </style>
 </head>
 <body>
+  <div id="container">
+    <video id="webcam" autoplay muted playsinline></video>
+    <div id="handCursor"></div>
 
-    <div id="container">
-        <!-- Webcam em tela cheia -->
-        <video id="webcam" autoplay playsinline></video>
+    <button id="recordBtn">Iniciar gravação</button>
 
-        <!-- Cursor que segue a mão -->
-        <div id="handCursor"></div>
-
-        <!-- Botão de gravação -->
-        <button id="recordBtn">Iniciar gravação</button>
-
-        <!-- Painel de status -->
-        <div id="statusPanel">
-            <div><span class="label">Mão:</span> <span id="statusHand">SEM MÃO</span></div>
-            <div><span class="label">Objeto:</span> <span id="statusObject">NENHUM</span></div>
-            <div><span class="label">Gravação:</span> <span id="statusRec">PARADA</span></div>
-            <div><span class="label">Hora BR:</span> <span id="statusTime">--:--:--</span></div>
-        </div>
-
-        <!-- Painel de notas / teleprompter (pegável com a mão) -->
-    <div id="notesPanel">
-    <div id="notesHeader">Notas da Apresentação (clique e edite)</div>
-    <div id="notesContent" contenteditable="true">
-        <p>
-            Aqui você pode colocar o roteiro da sua fala, tópicos da reunião
-            ou qualquer anotação importante para a apresentação.
-        </p>
-        <p>
-            Exemplo:
-            <br>- Introdução do tema
-            <br>- Contexto do projeto
-            <br>- Principais insights
-            <br>- Próximos passos
-        </p>
-        <p>
-            Clique aqui e edite este texto diretamente durante a apresentação.
-        </p>
-    </div>
-</div>
-
-        <!-- Mini navegador pegável e redimensionável -->
-        <div id="miniBrowser">
-            <div id="miniBrowserHeader">Mini Navegador</div>
-
-            <div id="miniBrowserControls">
-                <input
-                    id="miniBrowserUrl"
-                    type="text"
-                    placeholder="Cole um link (imagem, site, YouTube...)"
-                />
-                <button id="miniBrowserGo">Ir</button>
-            </div>
-
-            <div id="miniBrowserView">
-                <!-- Para sites / YouTube -->
-                <iframe
-                    id="miniBrowserFrame"
-                    src="https://www.wikipedia.org"
-                ></iframe>
-
-                <!-- Para imagens diretas (png, jpg, etc.) -->
-                <img id="miniImageView" src="" alt="Preview" />
-            </div>
-
-            <!-- Handle de resize no canto inferior direito -->
-            <div id="miniResizeHandle"></div>
-        </div>
-
-        <div id="hint">
-            Feche a mão perto do painel de notas, da mini aba ou do canto de resize para PEGAR.<br>
-            Mão fechada = arrasta/redimensiona • Mão aberta = solta.
-        </div>
+    <!-- Painel de notas / teleprompter -->
+    <div id="notesPanel" class="panel">
+      <div id="notesTitle">Teleprompter / Anotações</div>
+      <textarea id="notesText" placeholder="Digite suas notas aqui..."></textarea>
     </div>
 
-    <!-- MediaPipe Hands + Camera Utils -->
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+    <!-- Mini navegador geral -->
+    <div id="miniBrowser" class="panel">
+      <div id="miniHeader">
+        <span id="miniTitle">Mini Navegador</span>
+        <input id="miniBrowserUrl" type="text" placeholder="Cole uma URL (YouTube, site, imagem...)" />
+        <button id="miniBrowserGo">Ir</button>
+      </div>
+      <div id="miniContent">
+        <iframe id="miniBrowserFrame"></iframe>
+        <img id="miniImageView" alt="Visualização de imagem" />
+        <div id="miniResizeHandle"></div>
+      </div>
+    </div>
 
-    <!-- Seu código principal -->
-    <script src="script.js" defer></script>
+    <!-- Painel exclusivo do Grafana -->
+    <div id="grafanaPanel" class="panel">
+      <div id="grafanaTitle">Painel Grafana</div>
+      <div id="grafanaHint">
+        Dashboard embedado a partir do Grafana Cloud (se a instância permitir embedding).
+      </div>
+      <div id="grafanaContent">
+        <iframe
+          id="grafanaFrame"
+          title="Grafana Dashboard"
+        ></iframe>
+      </div>
+    </div>
+
+    <!-- Painel de status -->
+    <div id="statusPanel">
+      <span class="label">Mão:</span>
+      <span id="statusHand" class="value">SEM MÃO</span>
+
+      <span class="label">Objeto:</span>
+      <span id="statusObject" class="value">NENHUM</span>
+
+      <span class="label">Gravação:</span>
+      <span id="statusRec" class="value">PARADA</span>
+
+      <span class="label">Hora SP:</span>
+      <span id="statusTime" class="value">--:--:--</span>
+    </div>
+
+    <!-- Dock de apps controlado pela mão -->
+    <div id="appDock">
+      <div id="dockNotes" class="dock-item">Notas</div>
+      <div id="dockMini" class="dock-item">Navegador</div>
+      <div id="dockGrafana" class="dock-item">Grafana</div>
+    </div>
+  </div>
+
+  <!-- MediaPipe: câmera e mãos -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+
+  <!-- Script principal -->
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      // --------------------------------------------------
+      // 1. RELÓGIO (HORA BR)
+      // --------------------------------------------------
+      function atualizarHorario() {
+        const agora = new Date().toLocaleString("pt-BR", {
+          timeZone: "America/Sao_Paulo",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit"
+        });
+
+        const statusTime = document.getElementById("statusTime");
+        if (statusTime) {
+          statusTime.textContent = agora;
+        }
+      }
+
+      atualizarHorario();
+      setInterval(atualizarHorario, 1000);
+
+      // --------------------------------------------------
+      // 2. ELEMENTOS DA TELA
+      // --------------------------------------------------
+      const videoElement = document.getElementById("webcam");
+      const container = document.getElementById("container");
+
+      const notesPanel = document.getElementById("notesPanel");
+      const miniBrowser = document.getElementById("miniBrowser");
+      const miniResizeHandle = document.getElementById("miniResizeHandle");
+      const grafanaPanel = document.getElementById("grafanaPanel");
+
+      const miniBrowserUrl = document.getElementById("miniBrowserUrl");
+      const miniBrowserGo = document.getElementById("miniBrowserGo");
+      const miniBrowserFrame = document.getElementById("miniBrowserFrame");
+      const miniImageView = document.getElementById("miniImageView");
+
+      const grafanaFrame = document.getElementById("grafanaFrame");
+
+      const recordBtn = document.getElementById("recordBtn");
+      const handCursor = document.getElementById("handCursor");
+
+      const statusHand = document.getElementById("statusHand");
+      const statusObject = document.getElementById("statusObject");
+      const statusRec = document.getElementById("statusRec");
+
+      const dockNotes = document.getElementById("dockNotes");
+      const dockMini = document.getElementById("dockMini");
+      const dockGrafana = document.getElementById("dockGrafana");
+
+      // --------------------------------------------------
+      // 3. ESTADO GLOBAL
+      // --------------------------------------------------
+      let lastXHand = 0.5;
+      let lastYHand = 0.5;
+      let lastHandState = "open";
+
+      // null, "notes", "miniMove", "miniResize", "grafanaMove"
+      let grabbedObject = null;
+
+      // visibilidade dos painéis (controlada pelo dock)
+      let notesVisible = true;
+      let miniVisible = true;
+      let grafanaVisible = true;
+
+      function applyPanelVisibility() {
+        if (notesPanel) {
+          notesPanel.style.display = notesVisible ? "flex" : "none";
+        }
+        if (miniBrowser) {
+          miniBrowser.style.display = miniVisible ? "block" : "none";
+        }
+        if (grafanaPanel) {
+          grafanaPanel.style.display = grafanaVisible ? "flex" : "none";
+        }
+
+        if (dockNotes) {
+          dockNotes.classList.toggle("dock-active", notesVisible);
+        }
+        if (dockMini) {
+          dockMini.classList.toggle("dock-active", miniVisible);
+        }
+        if (dockGrafana) {
+          dockGrafana.classList.toggle("dock-active", grafanaVisible);
+        }
+      }
+
+      function togglePanelFromDock(key) {
+        if (key === "notes") {
+          notesVisible = !notesVisible;
+        } else if (key === "mini") {
+          miniVisible = !miniVisible;
+        } else if (key === "grafana") {
+          grafanaVisible = !grafanaVisible;
+        }
+        applyPanelVisibility();
+      }
+
+      applyPanelVisibility();
+
+      // --------------------------------------------------
+      // 4. GRAVAÇÃO DE TELA
+      // --------------------------------------------------
+      let mediaRecorder = null;
+      let recordedChunks = [];
+      let isRecording = false;
+
+      function atualizarTextoBotaoGravacao() {
+        if (!recordBtn) return;
+        recordBtn.textContent = isRecording ? "Parar gravação" : "Iniciar gravação";
+      }
+
+      function iniciarGravacaoTela() {
+        if (!recordBtn) return;
+
+        navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: 30 },
+          audio: false
+        }).then((stream) => {
+          mediaRecorder = new MediaRecorder(stream, { mimeType: "video/webm" });
+          recordedChunks = [];
+
+          mediaRecorder.ondataavailable = (event) => {
+            if (event.data.size > 0) {
+              recordedChunks.push(event.data);
+            }
+          };
+
+          mediaRecorder.onstop = () => {
+            const blob = new Blob(recordedChunks, { type: "video/webm" });
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement("a");
+            const dateStr = new Date().toISOString().replace(/[:.]/g, "-");
+            a.href = url;
+            a.download = "gravacao-" + dateStr + ".webm";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+          };
+
+          const tracks = stream.getVideoTracks();
+          if (tracks.length > 0) {
+            tracks[0].addEventListener("ended", () => {
+              if (isRecording && mediaRecorder && mediaRecorder.state !== "inactive") {
+                mediaRecorder.stop();
+              }
+              isRecording = false;
+              atualizarTextoBotaoGravacao();
+              updateStatusPanel(lastHandState);
+            });
+          }
+
+          mediaRecorder.start();
+          isRecording = true;
+          atualizarTextoBotaoGravacao();
+          updateStatusPanel(lastHandState);
+        }).catch((err) => {
+          console.error("Erro ao iniciar captura de tela:", err);
+          alert("Não foi possível iniciar a gravação. Verifique as permissões do navegador.");
+          isRecording = false;
+          atualizarTextoBotaoGravacao();
+          updateStatusPanel(lastHandState);
+        });
+      }
+
+      function pararGravacaoTela() {
+        if (mediaRecorder && mediaRecorder.state !== "inactive") {
+          mediaRecorder.stop();
+        }
+        isRecording = false;
+        atualizarTextoBotaoGravacao();
+        updateStatusPanel(lastHandState);
+      }
+
+      if (recordBtn) {
+        recordBtn.addEventListener("click", () => {
+          if (!isRecording) {
+            iniciarGravacaoTela();
+          } else {
+            pararGravacaoTela();
+          }
+        });
+      }
+
+      // --------------------------------------------------
+      // 5. FUNÇÕES GEOMÉTRICAS E MOVIMENTAÇÃO
+      // --------------------------------------------------
+      function dist(xObj, yObj, xHand, yHand) {
+        const dx = xObj - xHand;
+        const dy = yObj - yHand;
+        return Math.sqrt(dx * dx + dy * dy);
+      }
+
+      function moveNotesTo(x, y) {
+        if (!notesPanel) return;
+        notesPanel.style.left = (x * 100) + "%";
+        notesPanel.style.top = (y * 100) + "%";
+      }
+
+      function moveMiniTo(x, y) {
+        if (!miniBrowser) return;
+        miniBrowser.style.left = (x * 100) + "%";
+        miniBrowser.style.top = (y * 100) + "%";
+      }
+
+      function moveGrafanaTo(x, y) {
+        if (!grafanaPanel) return;
+        grafanaPanel.style.left = (x * 100) + "%";
+        grafanaPanel.style.top = (y * 100) + "%";
+      }
+
+      function resizeMiniWithHand(xHand, yHand) {
+        if (!container || !miniBrowser) return;
+
+        const rect = container.getBoundingClientRect();
+        const miniRect = miniBrowser.getBoundingClientRect();
+
+        const handXpx = rect.left + xHand * rect.width;
+        const handYpx = rect.top + yHand * rect.height;
+
+        let newWidth = handXpx - miniRect.left;
+        let newHeight = handYpx - miniRect.top;
+
+        const minWidth = 240;
+        const minHeight = 160;
+        const maxWidth = rect.width * 0.9;
+        const maxHeight = rect.height * 0.8;
+
+        newWidth = Math.max(minWidth, Math.min(maxWidth, newWidth));
+        newHeight = Math.max(minHeight, Math.min(maxHeight, newHeight));
+
+        miniBrowser.style.width = newWidth + "px";
+        miniBrowser.style.height = newHeight + "px";
+      }
+
+      // --------------------------------------------------
+      // 6. MINI NAVEGADOR / IMAGENS
+      // --------------------------------------------------
+      function ehImagem(url) {
+        return /\.(png|jpe?g|gif|webp|svg)$/i.test(url.split("?")[0]);
+      }
+
+      function normalizarUrlEntrada(raw) {
+        let url = raw.trim();
+        if (!url) return null;
+
+        if (url.includes("youtube.com") &&
+            !url.includes("watch") &&
+            !url.includes("embed") &&
+            !url.includes("youtu.be")) {
+          alert("Cole o link completo de um vídeo do YouTube (ex: https://www.youtube.com/watch?v=...).");
+          return null;
+        }
+
+        if (url.includes("youtube.com/watch")) {
+          try {
+            const urlObj = new URL(url);
+            const v = urlObj.searchParams.get("v");
+            if (v) {
+              return "https://www.youtube.com/embed/" + v;
+            }
+          } catch (e) {
+            console.warn("URL inválida para YouTube:", e);
+          }
+        }
+
+        if (url.includes("youtu.be/")) {
+          const parts = url.split("/");
+          const last = parts[parts.length - 1].split("?")[0];
+          if (last) {
+            return "https://www.youtube.com/embed/" + last;
+          }
+        }
+
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+          url = "https://" + url;
+        }
+
+        return url;
+      }
+
+      function setMiniBrowserUrl(raw) {
+        if (!miniBrowserFrame || !miniImageView) return;
+
+        const url = normalizarUrlEntrada(raw);
+        if (!url) return;
+
+        if (ehImagem(url)) {
+          miniImageView.style.display = "block";
+          miniBrowserFrame.style.display = "none";
+          miniImageView.src = url;
+        } else {
+          miniImageView.style.display = "none";
+          miniBrowserFrame.style.display = "block";
+          miniBrowserFrame.src = url;
+        }
+      }
+
+      if (miniBrowserGo && miniBrowserUrl) {
+        miniBrowserGo.addEventListener("click", () => {
+          setMiniBrowserUrl(miniBrowserUrl.value);
+        });
+
+        miniBrowserUrl.addEventListener("keydown", (event) => {
+          if (event.key === "Enter") {
+            setMiniBrowserUrl(miniBrowserUrl.value);
+          }
+        });
+      }
+
+      // --------------------------------------------------
+      // 7. PAINEL DE STATUS
+      // --------------------------------------------------
+      function updateStatusPanel(handStateForPanel) {
+        if (!statusHand || !statusObject || !statusRec) return;
+
+        let textoMao;
+        if (handStateForPanel === "open") {
+          textoMao = "ABERTA";
+        } else if (handStateForPanel === "closed") {
+          textoMao = "FECHADA";
+        } else if (handStateForPanel === "unknown") {
+          textoMao = "DESCONHECIDA";
+        } else {
+          textoMao = "SEM MÃO";
+        }
+
+        let textoObj;
+        if (grabbedObject === "notes") {
+          textoObj = "TELEPROMPTER";
+        } else if (grabbedObject === "miniMove") {
+          textoObj = "MINI NAVEGADOR (MOVER)";
+        } else if (grabbedObject === "miniResize") {
+          textoObj = "MINI NAVEGADOR (REDIMENSIONAR)";
+        } else if (grabbedObject === "grafanaMove") {
+          textoObj = "PAINEL GRAFANA";
+        } else {
+          textoObj = "NENHUM";
+        }
+
+        const textoRec = isRecording ? "GRAVANDO" : "PARADA";
+
+        statusHand.textContent = textoMao;
+        statusObject.textContent = textoObj;
+        statusRec.textContent = textoRec;
+      }
+
+      updateStatusPanel("nohand");
+
+      // --------------------------------------------------
+      // 8. LÓGICA MÃO ABERTA/FECHADA
+      // --------------------------------------------------
+      function isFingerExtended(hand, tipIndex, pipIndex) {
+        return hand[tipIndex].y < hand[pipIndex].y - 0.02;
+      }
+
+      function getHandState(hand) {
+        let extended = 0;
+        if (isFingerExtended(hand, 8, 6)) extended++;
+        if (isFingerExtended(hand, 12, 10)) extended++;
+        if (isFingerExtended(hand, 16, 14)) extended++;
+        if (isFingerExtended(hand, 20, 18)) extended++;
+
+        if (extended >= 3) return "open";
+        if (extended <= 1) return "closed";
+        return "unknown";
+      }
+
+      // --------------------------------------------------
+      // 9. MEDIAPIPE HANDS
+      // --------------------------------------------------
+      let hands = null;
+      let camera = null;
+
+      function onResults(results) {
+        if (!handCursor || !container) {
+          return;
+        }
+
+        if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+          handCursor.style.display = "none";
+          grabbedObject = null;
+          updateStatusPanel("nohand");
+
+          if (notesPanel) notesPanel.classList.remove("hoverTarget", "grabbedTarget");
+          if (miniBrowser) miniBrowser.classList.remove("hoverTarget", "grabbedTarget");
+          if (miniResizeHandle) miniResizeHandle.classList.remove("hoverTarget", "grabbedTarget");
+          if (grafanaPanel) grafanaPanel.classList.remove("hoverTarget", "grabbedTarget");
+          if (dockNotes) dockNotes.classList.remove("hoverTarget");
+          if (dockMini) dockMini.classList.remove("hoverTarget");
+          if (dockGrafana) dockGrafana.classList.remove("hoverTarget");
+          return;
+        }
+
+        handCursor.style.display = "block";
+
+        const hand = results.multiHandLandmarks[0];
+        const tip = hand[8];
+
+        const xHand = 1 - tip.x;
+        const yHand = tip.y;
+
+        lastXHand = xHand;
+        lastYHand = yHand;
+
+        handCursor.style.left = (xHand * 100) + "%";
+        handCursor.style.top = (yHand * 100) + "%";
+
+        const handState = getHandState(hand);
+
+        const rect = container.getBoundingClientRect();
+
+        const hoverRadius = 0.22;
+        const grabRadius = 0.18;
+
+        let dNotes = Infinity, dMini = Infinity, dResize = Infinity, dGraf = Infinity;
+        let dDockNotes = Infinity, dDockMini = Infinity, dDockGrafana = Infinity;
+
+        if (notesPanel && notesVisible) {
+          const notesRect = notesPanel.getBoundingClientRect();
+          const xNotes = (notesRect.left + notesRect.width / 2 - rect.left) / rect.width;
+          const yNotes = (notesRect.top + notesRect.height / 2 - rect.top) / rect.height;
+          dNotes = dist(xNotes, yNotes, xHand, yHand);
+          const nearNotes = dNotes < hoverRadius;
+          notesPanel.classList.toggle("hoverTarget", nearNotes && grabbedObject !== "notes");
+          notesPanel.classList.toggle("grabbedTarget", grabbedObject === "notes");
+        } else if (notesPanel) {
+          notesPanel.classList.remove("hoverTarget", "grabbedTarget");
+        }
+
+        if (miniBrowser && miniVisible) {
+          const miniRect = miniBrowser.getBoundingClientRect();
+          const xMini = (miniRect.left + miniRect.width / 2 - rect.left) / rect.width;
+          const yMini = (miniRect.top + miniRect.height / 2 - rect.top) / rect.height;
+          dMini = dist(xMini, yMini, xHand, yHand);
+          const nearMini = dMini < hoverRadius;
+          miniBrowser.classList.toggle(
+            "hoverTarget",
+            nearMini && grabbedObject !== "miniMove" && grabbedObject !== "miniResize"
+          );
+          miniBrowser.classList.toggle(
+            "grabbedTarget",
+            grabbedObject === "miniMove" || grabbedObject === "miniResize"
+          );
+        } else if (miniBrowser) {
+          miniBrowser.classList.remove("hoverTarget", "grabbedTarget");
+        }
+
+        if (miniResizeHandle && miniVisible) {
+          const resizeRect = miniResizeHandle.getBoundingClientRect();
+          const xResize = (resizeRect.left + resizeRect.width / 2 - rect.left) / rect.width;
+          const yResize = (resizeRect.top + resizeRect.height / 2 - rect.top) / rect.height;
+          dResize = dist(xResize, yResize, xHand, yHand);
+          const nearResize = dResize < hoverRadius;
+          miniResizeHandle.classList.toggle(
+            "hoverTarget",
+            nearResize && grabbedObject !== "miniResize"
+          );
+          miniResizeHandle.classList.toggle("grabbedTarget", grabbedObject === "miniResize");
+        } else if (miniResizeHandle) {
+          miniResizeHandle.classList.remove("hoverTarget", "grabbedTarget");
+        }
+
+        if (grafanaPanel && grafanaVisible) {
+          const grafRect = grafanaPanel.getBoundingClientRect();
+          const xGraf = (grafRect.left + grafRect.width / 2 - rect.left) / rect.width;
+          const yGraf = (grafRect.top + grafRect.height / 2 - rect.top) / rect.height;
+          dGraf = dist(xGraf, yGraf, xHand, yHand);
+          const nearGraf = dGraf < hoverRadius;
+          grafanaPanel.classList.toggle(
+            "hoverTarget",
+            nearGraf && grabbedObject !== "grafanaMove"
+          );
+          grafanaPanel.classList.toggle("grabbedTarget", grabbedObject === "grafanaMove");
+        } else if (grafanaPanel) {
+          grafanaPanel.classList.remove("hoverTarget", "grabbedTarget");
+        }
+
+        if (dockNotes) {
+          const dockRect = dockNotes.getBoundingClientRect();
+          const xDock = (dockRect.left + dockRect.width / 2 - rect.left) / rect.width;
+          const yDock = (dockRect.top + dockRect.height / 2 - rect.top) / rect.height;
+          dDockNotes = dist(xDock, yDock, xHand, yHand);
+          dockNotes.classList.toggle("hoverTarget", dDockNotes < hoverRadius);
+        }
+
+        if (dockMini) {
+          const dockRect = dockMini.getBoundingClientRect();
+          const xDock = (dockRect.left + dockRect.width / 2 - rect.left) / rect.width;
+          const yDock = (dockRect.top + dockRect.height / 2 - rect.top) / rect.height;
+          dDockMini = dist(xDock, yDock, xHand, yHand);
+          dockMini.classList.toggle("hoverTarget", dDockMini < hoverRadius);
+        }
+
+        if (dockGrafana) {
+          const dockRect = dockGrafana.getBoundingClientRect();
+          const xDock = (dockRect.left + dockRect.width / 2 - rect.left) / rect.width;
+          const yDock = (dockRect.top + dockRect.height / 2 - rect.top) / rect.height;
+          dDockGrafana = dist(xDock, yDock, xHand, yHand);
+          dockGrafana.classList.toggle("hoverTarget", dDockGrafana < hoverRadius);
+        }
+
+        // Fechou a mão: pegar painel ou "clicar" no dock
+        if (handState === "closed" && lastHandState === "open") {
+          let candidate = null;
+
+          if (notesPanel && notesVisible && dNotes < grabRadius) {
+            candidate = { name: "notes", d: dNotes };
+          }
+          if (miniBrowser && miniVisible && dMini < grabRadius) {
+            if (!candidate || dMini < candidate.d) {
+              candidate = { name: "miniMove", d: dMini };
+            }
+          }
+          if (miniResizeHandle && miniVisible && dResize < grabRadius) {
+            if (!candidate || dResize < candidate.d) {
+              candidate = { name: "miniResize", d: dResize };
+            }
+          }
+          if (grafanaPanel && grafanaVisible && dGraf < grabRadius) {
+            if (!candidate || dGraf < candidate.d) {
+              candidate = { name: "grafanaMove", d: dGraf };
+            }
+          }
+          if (dockNotes && dDockNotes < grabRadius) {
+            if (!candidate || dDockNotes < candidate.d) {
+              candidate = { name: "dockNotes", d: dDockNotes };
+            }
+          }
+          if (dockMini && dDockMini < grabRadius) {
+            if (!candidate || dDockMini < candidate.d) {
+              candidate = { name: "dockMini", d: dDockMini };
+            }
+          }
+          if (dockGrafana && dDockGrafana < grabRadius) {
+            if (!candidate || dDockGrafana < candidate.d) {
+              candidate = { name: "dockGrafana", d: dDockGrafana };
+            }
+          }
+
+          if (candidate) {
+            if (candidate.name === "dockNotes") {
+              togglePanelFromDock("notes");
+              grabbedObject = null;
+            } else if (candidate.name === "dockMini") {
+              togglePanelFromDock("mini");
+              grabbedObject = null;
+            } else if (candidate.name === "dockGrafana") {
+              togglePanelFromDock("grafana");
+              grabbedObject = null;
+            } else {
+              grabbedObject = candidate.name;
+            }
+          }
+        }
+
+        // Enquanto estiver fechada e segurando algo
+        if (handState === "closed" && grabbedObject) {
+          if (grabbedObject === "notes") {
+            moveNotesTo(xHand, yHand);
+          } else if (grabbedObject === "miniMove") {
+            moveMiniTo(xHand, yHand);
+          } else if (grabbedObject === "miniResize") {
+            resizeMiniWithHand(xHand, yHand);
+          } else if (grabbedObject === "grafanaMove") {
+            moveGrafanaTo(xHand, yHand);
+          }
+        }
+
+        // Abriu a mão: solta
+        if (handState === "open" && lastHandState === "closed") {
+          grabbedObject = null;
+        }
+
+        lastHandState = handState;
+        updateStatusPanel(handState);
+      }
+
+      function iniciarCamera() {
+        if (!videoElement) return;
+
+        if (typeof Hands === "undefined" || typeof Camera === "undefined") {
+          console.error("MediaPipe não carregado. Verifique os scripts de Hands e Camera.");
+          return;
+        }
+
+        const handsInstance = new Hands({
+          locateFile: function (file) {
+            return "https://cdn.jsdelivr.net/npm/@mediapipe/hands/" + file;
+          }
+        });
+
+        handsInstance.setOptions({
+          maxNumHands: 1,
+          modelComplexity: 1,
+          minDetectionConfidence: 0.7,
+          minTrackingConfidence: 0.7
+        });
+
+        handsInstance.onResults(onResults);
+        hands = handsInstance;
+
+        camera = new Camera(videoElement, {
+          onFrame: async () => {
+            await hands.send({ image: videoElement });
+          },
+          width: 800,
+          height: 450
+        });
+
+        camera.start().then(() => {
+          console.log("Câmera iniciada.");
+        }).catch((err) => {
+          console.error("Erro ao iniciar câmera:", err);
+        });
+      }
+
+      iniciarCamera();
+
+      // --------------------------------------------------
+      // 10. CONFIGURAR O PAINEL GRAFANA
+      // --------------------------------------------------
+      const defaultGrafanaUrl =
+        "https://mikebuchsenspaner.grafana.net/d/mi48vxb/new-dashboard?orgId=1&from=now-6h&to=now&timezone=browser&var-route_id=&var-device_id=$__all";
+
+      if (grafanaFrame) {
+        grafanaFrame.src = defaultGrafanaUrl;
+      }
+      // Se continuar aparecendo ícone quebrado, é bloqueio do Grafana a iframes.
+    });
+  </script>
 </body>
 </html>
