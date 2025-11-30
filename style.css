@@ -1,0 +1,252 @@
+/* Tela cheia com câmera ao fundo */
+body {
+    margin: 0;
+    background: #000;
+    color: #00ff88;
+    font-family: Arial, sans-serif;
+    overflow: hidden;
+}
+
+#container {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    border: 2px solid #00ff88;
+    overflow: hidden;
+}
+
+/* Câmera cobrindo tudo */
+#webcam {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+}
+
+/* Cursor da mão */
+#handCursor {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid #00ff88;
+    background: rgba(0, 0, 0, 0.4);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 4;
+}
+
+/* Botão de gravação */
+#recordBtn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 6px 12px;
+    font-size: 0.9rem;
+    border-radius: 8px;
+    border: 1px solid #ff0044;
+    background: rgba(0, 0, 0, 0.8);
+    color: #ffdddd;
+    cursor: pointer;
+    z-index: 5;
+}
+
+#recordBtn:hover {
+    background: rgba(40, 0, 0, 0.9);
+}
+
+/* Painel de status */
+#statusPanel {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 6px 10px;
+    background: rgba(0, 0, 0, 0.8);
+    border-radius: 8px;
+    border: 1px solid #00ff88;
+    font-size: 0.8rem;
+    color: #e0ffe9;
+    z-index: 5;
+}
+
+#statusPanel .label {
+    font-weight: bold;
+    margin-right: 4px;
+}
+
+/* Painel de notas / teleprompter */
+#notesPanel {
+    position: absolute;
+    top: 25%;
+    left: 20%;
+    transform: translate(-50%, -50%);
+    width: 320px;
+    height: 220px;
+    background: rgba(5, 5, 5, 0.9);
+    border-radius: 12px;
+    border: 1px solid #ffffff44;
+    box-shadow: 0 0 16px rgba(0, 0, 0, 0.8);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 3;
+}
+
+
+#notesHeader {
+    height: 28px;
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    background: linear-gradient(90deg, #111, #222);
+    border-bottom: 1px solid #ffffff22;
+    font-size: 0.8rem;
+    color: #ddd;
+}
+
+#notesContent {
+    flex: 1;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    color: #e5e5e5;
+    background: #101010;
+    overflow-y: auto;
+}
+
+/* Mini navegador (janela flutuante pegável) */
+#miniBrowser {
+    position: absolute;
+    width: 420px;
+    max-width: 60vw;
+    height: 260px;
+    max-height: 60vh;
+    background: rgba(5, 5, 5, 0.9);
+    border-radius: 12px;
+    border: 1px solid #ffffff44;
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+    overflow: hidden;
+    transform: translate(-50%, -50%);
+    top: 75%;
+    left: 80%;
+    display: flex;
+    flex-direction: column;
+    backdrop-filter: blur(4px);
+    z-index: 2;
+}
+
+/* Cabeçalho */
+#miniBrowserHeader {
+    height: 28px;
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    background: linear-gradient(90deg, #111, #222);
+    border-bottom: 1px solid #ffffff22;
+    font-size: 0.8rem;
+    color: #ddd;
+}
+
+/* Barra de endereço */
+#miniBrowserControls {
+    display: flex;
+    gap: 4px;
+    padding: 4px 6px;
+    background: #111;
+    border-bottom: 1px solid #ffffff22;
+}
+
+#miniBrowserUrl {
+    flex: 1;
+    background: #000;
+    border: 1px solid #444;
+    border-radius: 4px;
+    color: #eee;
+    padding: 4px 6px;
+    font-size: 0.8rem;
+}
+
+#miniBrowserUrl:focus {
+    outline: none;
+    border-color: #00b3ff;
+}
+
+#miniBrowserGo {
+    background: #00b3ff;
+    border: none;
+    border-radius: 4px;
+    color: #000;
+    font-size: 0.8rem;
+    padding: 4px 8px;
+    cursor: pointer;
+}
+
+#miniBrowserGo:hover {
+    filter: brightness(1.1);
+}
+
+/* Área de visualização (iframe ou imagem) */
+#miniBrowserView {
+    flex: 1;
+    position: relative;
+    background: #111;
+}
+
+#miniBrowserFrame,
+#miniImageView {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+}
+
+/* iframe pra sites */
+#miniBrowserFrame {
+    background: #111;
+}
+
+/* imagem com zoom certinho */
+#miniImageView {
+    object-fit: contain;
+    display: none;
+}
+
+/* Handle de resize no canto inferior direito */
+#miniResizeHandle {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    right: 4px;
+    bottom: 4px;
+    border-radius: 4px;
+    background: rgba(0, 179, 255, 0.9);
+    box-shadow: 0 0 8px rgba(0, 179, 255, 0.9);
+    pointer-events: none;
+}
+
+/* Estados visuais de alvo e pego */
+.hoverTarget {
+    box-shadow: 0 0 16px rgba(0, 255, 136, 0.8);
+}
+
+.grabbedTarget {
+    box-shadow: 0 0 24px rgba(0, 179, 255, 0.9);
+    border-color: #00b3ff;
+}
+
+/* Textinho de instrução */
+#hint {
+    position: absolute;
+    bottom: 4%;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.9rem;
+    background: rgba(0, 0, 0, 0.7);
+    padding: 4px 10px;
+    border-radius: 8px;
+    text-align: center;
+    z-index: 4;
+}

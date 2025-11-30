@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Controle com a Mão - Teleprompter</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div id="container">
+        <!-- Webcam em tela cheia -->
+        <video id="webcam" autoplay playsinline></video>
+
+        <!-- Cursor que segue a mão -->
+        <div id="handCursor"></div>
+
+        <!-- Botão de gravação -->
+        <button id="recordBtn">Iniciar gravação</button>
+
+        <!-- Painel de status -->
+        <div id="statusPanel">
+            <div><span class="label">Mão:</span> <span id="statusHand">SEM MÃO</span></div>
+            <div><span class="label">Objeto:</span> <span id="statusObject">NENHUM</span></div>
+            <div><span class="label">Gravação:</span> <span id="statusRec">PARADA</span></div>
+            <div><span class="label">Hora BR:</span> <span id="statusTime">--:--:--</span></div>
+        </div>
+
+        <!-- Painel de notas / teleprompter (pegável com a mão) -->
+    <div id="notesPanel">
+    <div id="notesHeader">Notas da Apresentação (clique e edite)</div>
+    <div id="notesContent" contenteditable="true">
+        <p>
+            Aqui você pode colocar o roteiro da sua fala, tópicos da reunião
+            ou qualquer anotação importante para a apresentação.
+        </p>
+        <p>
+            Exemplo:
+            <br>- Introdução do tema
+            <br>- Contexto do projeto
+            <br>- Principais insights
+            <br>- Próximos passos
+        </p>
+        <p>
+            Clique aqui e edite este texto diretamente durante a apresentação.
+        </p>
+    </div>
+</div>
+
+        <!-- Mini navegador pegável e redimensionável -->
+        <div id="miniBrowser">
+            <div id="miniBrowserHeader">Mini Navegador</div>
+
+            <div id="miniBrowserControls">
+                <input
+                    id="miniBrowserUrl"
+                    type="text"
+                    placeholder="Cole um link (imagem, site, YouTube...)"
+                />
+                <button id="miniBrowserGo">Ir</button>
+            </div>
+
+            <div id="miniBrowserView">
+                <!-- Para sites / YouTube -->
+                <iframe
+                    id="miniBrowserFrame"
+                    src="https://www.wikipedia.org"
+                ></iframe>
+
+                <!-- Para imagens diretas (png, jpg, etc.) -->
+                <img id="miniImageView" src="" alt="Preview" />
+            </div>
+
+            <!-- Handle de resize no canto inferior direito -->
+            <div id="miniResizeHandle"></div>
+        </div>
+
+        <div id="hint">
+            Feche a mão perto do painel de notas, da mini aba ou do canto de resize para PEGAR.<br>
+            Mão fechada = arrasta/redimensiona • Mão aberta = solta.
+        </div>
+    </div>
+
+    <!-- MediaPipe Hands + Camera Utils -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+    <!-- Seu código principal -->
+    <script src="script.js" defer></script>
+</body>
+</html>
